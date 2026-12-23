@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lune-Bot — Trợ lý quản lý máy chủ Discord tinh tế</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#060608',
+            surface: '#0D0D12',
+            gold: {
+              DEFAULT: '#D4AF37',
+              light: '#F3E5AB',
+              dark: '#9C7A1F',
+              muted: 'rgba(212, 175, 55, 0.14)',
+            },
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #060608;
+      color: #F4F1EA;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ambient luxury OLED background with soft radial gold glow */
+    .ambient-bg {
+      background:
+        radial-gradient(circle at 18% 10%, rgba(212, 175, 55, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 84% 24%, rgba(243, 229, 171, 0.08) 0%, transparent 38%),
+        radial-gradient(circle at 50% 82%, rgba(156, 122, 31, 0.1) 0%, transparent 46%),
+        #060608;
+    }
+
+    /* Glassmorphism luxury card */
+    .lune-card {
+      background: linear-gradient(160deg, rgba(22, 22, 28, 0.78) 0%, rgba(10, 10, 14, 0.92) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(212, 175, 55, 0.18);
+      border-radius: 22px;
+      transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .lune-card:hover {
+      border-color: rgba(212, 175, 55, 0.48);
+      box-shadow: 0 14px 40px -12px rgba(212, 175, 55, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .gold-gradient-text {
+      background: linear-gradient(125deg, #F3E5AB 0%, #D4AF37 52%, #A67C1E 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #F3E5AB 0%, #D4AF37 52%, #B3881E 100%);
+      color: #060608;
+      box-shadow: 0 8px 26px -6px rgba(212, 175, 55, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 12px 30px -4px rgba(212, 175, 55, 0.62);
+      transform: translateY(-1px);
+    }
+
+    .gold-outline-btn {
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      background: rgba(212, 175, 55, 0.06);
+      color: #F3E5AB;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .gold-outline-btn:hover {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: #D4AF37;
+    }
+
+    /* Hide scrollbar for horizontal category strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth accordion content transition */
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.3s ease;
+      opacity: 0;
+    }
+    .accordion-item.open .accordion-content {
+      max-height: 420px;
+      opacity: 1;
+    }
+    .accordion-item.open .accordion-icon {
+      transform: rotate(180deg);
+    }
+    .accordion-icon {
+      transition: transform 0.3s ease;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="ambient-bg min-h-screen antialiased selection:bg-gold/30 selection:text-gold-light">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+    <div class="px-5 py-3 rounded-full bg-surface/95 border border-gold/50 shadow-2xl shadow-gold/25 flex items-center gap-2.5 text-sm font-medium text-gold-light backdrop-blur-xl">
+      <svg class="w-4 h-4 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+      <span id="toastText">Đã sao chép lệnh!</span>
+    </div>
+  </div>
+
+  <!-- 1. Sticky Glass Navbar -->
+  <header class="sticky top-0 z-40 border-b border-gold/15 bg-obsidian/80 backdrop-blur-xl">
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      <!-- Logo -->
+      <a href="#bat-dau" class="flex items-center gap-3 group shrink-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-gold/25 to-gold/5 border border-gold/40 flex items-center justify-center shadow-lg shadow-gold/10 group-hover:border-gold transition-colors">
+          <!-- Crescent Moon & Star -->
+          <svg class="w-5 h-5 text-gold-light" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            <path d="M17.5 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" fill="#D4AF37"/>
+          </svg>
+        </div>
+        <span class="font-serif text-xl sm:text-2xl font-semibold tracking-wide gold-gradient-text">Lune-Bot</span>
+      </a>
+
+      <!-- Nav Links -->
+      <div class="hidden lg:flex items-center gap-7 text-sm font-medium text-neutral-300">
+        <a href="#bat-dau" class="hover:text-gold-light transition-colors">Bắt đầu</a>
+        <a href="#tinh-nang" class="hover:text-gold-light transition-colors">Tính năng</a>
+        <a href="#tra-cuu-lenh" class="hover:text-gold-light transition-colors">Tra cứu lệnh</a>
+        <a href="#huong-dan-cai-dat" class="hover:text-gold-light transition-colors">Hướng dẫn cài đặt</a>
+        <a href="#an-toan" class="hover:text-gold-light transition-colors">An toàn</a>
+      </div>
+
+      <!-- Gold CTA: Mời Lune-Bot -->
+      <a href="#" data-invite-link target="_blank" rel="noopener noreferrer" class="gold-btn px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide inline-flex items-center gap-2 shrink-0">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+        </svg>
+        <span>Mời Lune-Bot</span>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 2. Hero Showcase -->
+    <section id="bat-dau" class="relative pt-14 pb-20 sm:pt-22 sm:pb-28 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto text-center animate-fade-up">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-gold/35 bg-gold/10 text-gold-light text-xs font-semibold tracking-[0.18em] uppercase mb-7">
+          <span class="text-gold">✦</span> Dành cho mọi chủ máy chủ Discord
+        </div>
+
+        <h1 class="font-serif text-4xl sm:text-6xl lg:text-[64px] font-bold leading-[1.14] tracking-tight mb-6">
+          <span class="gold-gradient-text">Trợ lý quản lý máy chủ</span>
+          <span class="block text-white mt-2">Discord toàn diện &amp; tinh tế</span>
+        </h1>
+
+        <p class="max-w-2xl mx-auto text-base sm:text-lg text-neutral-300 leading-relaxed mb-8">
+          <strong class="text-gold-light font-semibold">Lune-Bot</strong> giúp bạn giữ trật tự kênh chat, tự động chào mừng thành viên mới, mở phiếu hỗ trợ riêng tư, tổ chức tặng quà công bằng và tạo phòng thoại riêng — tất cả chỉ bằng vài cú bấm tiếng Việt đơn giản.
+        </p>
+
+        <!-- Primary Hero CTAs -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+          <a href="#" data-invite-link target="_blank" rel="noopener noreferrer" class="gold-btn w-full sm:w-auto px-8 py-4 rounded-full text-sm sm:text-base font-bold tracking-wide inline-flex items-center justify-center gap-2.5">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+            </svg>
+            <span>Thêm vào Discord</span>
+          </a>
+          <a href="#tra-cuu-lenh" class="gold-outline-btn w-full sm:w-auto px-8 py-4 rounded-full text-sm sm:text-base font-semibold tracking-wide inline-flex items-center justify-center gap-2">
+            <span>Khám phá lệnh</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+        </div>
+
+        <!-- 3 Simple Highlight Pills -->
+        <div class="flex flex-wrap items-center justify-center gap-3 mb-12">
+          <div class="px-4 py-2 rounded-full lune-card text-xs sm:text-sm text-neutral-100 flex items-center gap-2">
+            <span class="text-gold">✦</span> Dễ dùng với dấu <code class="text-gold-light font-semibold">/</code>
+          </div>
+          <div class="px-4 py-2 rounded-full lune-card text-xs sm:text-sm text-neutral-100 flex items-center gap-2">
+            <span class="text-gold">✦</span> Hỗ trợ tiếng Việt
+          </div>
+          <div class="px-4 py-2 rounded-full lune-card text-xs sm:text-sm text-neutral-100 flex items-center gap-2">
+            <span class="text-gold">✦</span> Hoàn toàn miễn phí &amp; an toàn
+          </div>
+        </div>
+
+        <!-- Quick Interactive 'Cách gõ lệnh cho người mới' Card -->
+        <div class="max-w-3xl mx-auto lune-card p-6 sm:p-8 text-left border-gold/30">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+            <h2 class="font-serif text-xl sm:text-2xl font-semibold text-white">Cách gõ lệnh cho người mới</h2>
+            <span class="text-xs text-gold-light/80 bg-gold/10 border border-gold/25 px-3 py-1 rounded-full w-fit">Không cần nhớ lệnh khó</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Cách 1 -->
+            <div class="rounded-2xl bg-black/50 border border-gold/35 p-5 flex flex-col justify-between gap-4">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold mb-2">
+                  <span>★</span> Cách 1 · Khuyên dùng
+                </div>
+                <p class="text-sm text-neutral-200 leading-relaxed mb-3">
+                  Gõ dấu <code class="px-1.5 py-0.5 rounded bg-gold/20 text-gold-light font-mono font-bold">/</code> rồi gõ tên lệnh. Discord sẽ <strong class="text-white">tự hiện danh sách gợi ý</strong> để bạn bấm chọn cực dễ.
+                </p>
+              </div>
+              <button onclick="copyText('/trogiup', 'Đã sao chép: /trogiup')" class="w-full px-4 py-2.5 rounded-xl bg-gold/15 border border-gold/35 text-gold-light text-sm font-mono flex items-center justify-between hover:bg-gold/25 transition-colors cursor-pointer">
+                <span>/trogiup</span>
+                <span class="text-xs font-sans font-medium opacity-80">Sao chép</span>
+              </button>
+            </div>
+
+            <!-- Cách 2 -->
+            <div class="rounded-2xl bg-black/40 border border-gold/15 p-5 flex flex-col justify-between gap-4">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+                  <span>◆</span> Cách 2 · Gõ nhanh
+                </div>
+                <p class="text-sm text-neutral-300 leading-relaxed mb-3">
+                  Nếu thích gõ phím nhanh, bạn chỉ cần thêm <code class="px-1.5 py-0.5 rounded bg-white/10 text-gold-light font-mono font-semibold">e.</code> ngay trước tên lệnh (có thể đổi dấu khác bất cứ lúc nào).
+                </p>
+              </div>
+              <button onclick="copyText('e.trogiup', 'Đã sao chép: e.trogiup')" class="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-gold/20 text-neutral-200 text-sm font-mono flex items-center justify-between hover:border-gold/45 hover:text-gold-light transition-colors cursor-pointer">
+                <span>e.trogiup</span>
+                <span class="text-xs font-sans font-medium opacity-80">Sao chép</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 3-Step Quick Start -->
+    <section class="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-3">Nhanh chóng &amp; đơn giản</p>
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white mb-3">Bắt đầu chỉ trong 3 bước</h2>
+        <p class="text-neutral-400 text-sm sm:text-base">Không cần biết cài đặt phức tạp — ai cũng có thể đưa Lune-Bot vào sử dụng ngay.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="lune-card p-7 relative flex flex-col justify-between gap-5">
+          <div>
+            <div class="w-11 h-11 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center font-serif text-xl font-bold text-gold-light mb-5">1</div>
+            <h3 class="font-serif text-xl font-semibold text-white mb-2.5">Mời Lune-Bot vào máy chủ</h3>
+            <p class="text-sm text-neutral-400 leading-relaxed">
+              Bấm nút mời bot vào server của bạn. Sau đó vào <strong class="text-neutral-200">Cài đặt máy chủ → Vai trò</strong> và kéo vai trò của Lune-Bot lên trên vai trò thành viên thường.
+            </p>
+          </div>
+          <a href="#" data-invite-link target="_blank" rel="noopener noreferrer" class="gold-outline-btn w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-gold shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+            </svg>
+            <span>Mời Lune-Bot ngay</span>
+          </a>
+        </div>
+
+        <div class="lune-card p-7 relative">
+          <div class="w-11 h-11 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center font-serif text-xl font-bold text-gold-light mb-5">2</div>
+          <h3 class="font-serif text-xl font-semibold text-white mb-2.5">Gõ <code class="text-gold-light font-sans text-lg">/trogiup</code> để mở menu</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">
+            Gõ <code class="text-gold-light">/trogiup</code> trong bất kỳ kênh chat nào để xem toàn bộ danh sách tính năng và hướng dẫn tiếng Việt ngay trong Discord.
+          </p>
+        </div>
+
+        <div class="lune-card p-7 relative">
+          <div class="w-11 h-11 rounded-2xl bg-gold/15 border border-gold/35 flex items-center justify-center font-serif text-xl font-bold text-gold-light mb-5">3</div>
+          <h3 class="font-serif text-xl font-semibold text-white mb-2.5">Bật dần tính năng tự động</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">
+            Cần dùng gì bật nấy: tin nhắn chào mừng, phiếu hỗ trợ, phòng thoại riêng hay kênh bẫy chống hack theo hướng dẫn cầm tay chỉ việc bên dưới.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Features Bento Grid (8 Cards) -->
+    <section id="tinh-nang" class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-14">
+        <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-3">Tất cả trong một trợ lý</p>
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white mb-4">Hệ sinh thái tính năng</h2>
+        <p class="text-neutral-400 text-sm sm:text-base">Mọi công cụ cần thiết để máy chủ của bạn luôn ngăn nắp, thân thiện và sôi động mỗi ngày.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- 1 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Kiểm duyệt &amp; Bảo vệ</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Đuổi, cấm, cấm chat tạm thời, cảnh cáo, dọn tin nhắn rác và có sẵn <strong class="text-gold-light font-medium">kênh bẫy</strong> tự động chặn tài khoản bị hack spam link.</p>
+        </article>
+
+        <!-- 2 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8h6.1l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8-4.9-3.6h6.1z"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Chào mừng thành viên</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Tự động gửi lời chào khi có người mới vào, tạm biệt khi rời đi và cảm ơn khi có ai nâng cấp (Boost) máy chủ.</p>
+        </article>
+
+        <!-- 3 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Hỗ trợ (Ticket)</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Thành viên chỉ cần bấm nút để mở một phòng chat riêng tư với đội ngũ hỗ trợ khi cần giải đáp hoặc báo lỗi.</p>
+        </article>
+
+        <!-- 4 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Tặng quà (Giveaway)</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Tổ chức bốc thăm trúng thưởng công bằng, tự đếm ngược thời gian, kết thúc sớm hoặc quay lại người thắng mới.</p>
+        </article>
+
+        <!-- 5 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Phòng thoại riêng (Voice)</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Vào sảnh chờ là tự có phòng riêng. Bạn có thể tự đổi tên, giới hạn người, khoá phòng hoặc mời bạn bè vào chơi.</p>
+        </article>
+
+        <!-- 6 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Phản hồi tự động</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Cài sẵn câu hỏi thường gặp: hễ thành viên gõ đúng từ khoá là Lune-Bot tự động trả lời giúp bạn ngay lập tức.</p>
+        </article>
+
+        <!-- 7 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Vai trò tự động</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Thành viên chỉ cần thả biểu tượng cảm xúc vào tin nhắn là tự nhận vai trò yêu thích (như Game, Nhạc, Thông báo).</p>
+        </article>
+
+        <!-- 8 -->
+        <article class="lune-card p-6">
+          <div class="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-light mb-4">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          </div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-2">Emoji &amp; Thông báo</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">Gửi thông báo đẹp mắt như bảng tin chuyên nghiệp và dễ dàng tuỳ chỉnh 10 biểu tượng riêng cho bot thêm nổi bật.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. Interactive Command Explorer -->
+    <section id="tra-cuu-lenh" class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-9">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-3">Dễ tìm · Có ví dụ sẵn</p>
+          <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white">Tra cứu lệnh &amp; Ví dụ thực tế</h2>
+          <p class="text-neutral-400 text-sm sm:text-base mt-3">Chỉ cần gõ việc bạn muốn làm vào ô tìm kiếm, chọn lệnh phù hợp và bấm <strong class="text-gold-light">Sao chép</strong> để dán vào Discord.</p>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative w-full lg:w-96">
+          <svg class="w-4 h-4 text-gold/75 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            id="commandSearch"
+            type="text"
+            placeholder="Tìm lệnh hoặc việc bạn muốn làm, ví dụ: cấm, chào, tặng quà..."
+            class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-surface/90 border border-gold/25 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-gold transition-colors"
+          />
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-5"></div>
+
+      <!-- Count Indicator -->
+      <div class="flex items-center justify-between text-xs text-neutral-400 mb-5 px-1">
+        <span id="commandCount">Đang hiển thị lệnh...</span>
+        <span class="hidden sm:inline text-gold/80">✦ Gợi ý: Bấm nút “Sao chép” trên từng thẻ để lấy nhanh lệnh</span>
+      </div>
+
+      <!-- Commands Grid -->
+      <div id="commandsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- 6. Step-by-Step Setup Guide (Accordion / Timeline) -->
+    <section id="huong-dan-cai-dat" class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-3">Dành cho chủ máy chủ</p>
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white mb-4">Cầm tay chỉ việc: Bật 6 tính năng tự động</h2>
+        <p class="text-neutral-400 text-sm sm:text-base">Bấm vào từng mục bên dưới để xem hướng dẫn chi tiết từng bước và câu lệnh mẫu.</p>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Step 1 -->
+        <div class="accordion-item open lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">1</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Kênh nhật ký kiểm duyệt</h3>
+                <p class="text-xs text-neutral-400">Ghi lại mọi hành động cấm, đuổi, cảnh cáo để bạn dễ theo dõi.</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Tạo một kênh riêng (ví dụ <code class="text-gold-light">#nhat-ky-mod</code>) và chỉnh quyền để chỉ quản trị viên mới xem được. Sau đó gõ lệnh:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/kenhlog #kênh-log</code>
+                <button onclick="copyText('/kenhlog #kênh-log', 'Đã sao chép lệnh /kenhlog')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+              <p class="text-xs text-neutral-400">Mẹo: Bot sẽ tự gửi 1 tin nhắn thử để bạn biết kênh đã hoạt động tốt hay chưa.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="accordion-item lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">2</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Kênh bẫy chống tài khoản bị hack</h3>
+                <p class="text-xs text-neutral-400">Tự động xử lý kẻ xấu hoặc nick bị hack đi gửi link lừa đảo hàng loạt.</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Tạo một kênh để gần cuối danh sách (ai cũng nhìn thấy được nhưng ghi rõ “Không nhắn vào đây”). Bất kỳ ai nhắn vào sẽ bị bot tự động <strong>Cấm</strong>, <strong>Đuổi</strong> hoặc <strong>Cấm chat</strong>:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/kenhmoi #kênh-bẫy</code>
+                <button onclick="copyText('/kenhmoi #kênh-bẫy', 'Đã sao chép lệnh /kenhmoi')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+              <p class="text-xs text-neutral-400">An tâm: Quản trị viên (Admin/Mod) và người có vai trò cao hơn bot luôn được miễn trừ.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="accordion-item lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">3</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Hệ thống phiếu hỗ trợ (Ticket)</h3>
+                <p class="text-xs text-neutral-400">Tạo nút bấm để thành viên mở phòng chat riêng với đội ngũ hỗ trợ.</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Gõ lệnh thiết lập, sau đó chọn kênh đặt bảng bấm nút, danh mục chứa phiếu và vai trò nhân viên hỗ trợ:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/hotro thietlap</code>
+                <button onclick="copyText('/hotro thietlap', 'Đã sao chép lệnh /hotro thietlap')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="accordion-item lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">4</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Tin nhắn chào mừng &amp; tạm biệt</h3>
+                <p class="text-xs text-neutral-400">Đón tiếp người mới thật ấm áp và chuyên nghiệp.</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Chọn kênh gửi lời chào trước bằng <code class="text-gold-light">/chaomung kenh</code>, tuỳ chỉnh nội dung bằng <code class="text-gold-light">/chaomung thietlap</code> rồi gõ <code class="text-gold-light">/chaomung thu</code> để xem trước:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/chaomung kenh welcome #chao-mung</code>
+                <button onclick="copyText('/chaomung kenh welcome #chao-mung', 'Đã sao chép lệnh /chaomung kenh')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="accordion-item lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">5</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Phòng thoại riêng tự tạo</h3>
+                <p class="text-xs text-neutral-400">Thành viên vào sảnh chờ sẽ tự động có phòng thoại riêng của mình.</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Tạo một kênh thoại tên ví dụ “➕ Tạo phòng”, sau đó chỉ định kênh đó làm sảnh chờ:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/phongcho</code>
+                <button onclick="copyText('/phongcho', 'Đã sao chép lệnh /phongcho')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 6 -->
+        <div class="accordion-item lune-card overflow-hidden">
+          <button onclick="toggleAccordion(this)" class="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer">
+            <div class="flex items-center gap-4">
+              <span class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/35 text-gold-light font-serif font-bold flex items-center justify-center shrink-0">6</span>
+              <div>
+                <h3 class="font-serif text-lg font-semibold text-white">Nhận vai trò bằng biểu tượng cảm xúc</h3>
+                <p class="text-xs text-neutral-400">Thành viên tự chọn vai trò chỉ bằng một cú thả cảm xúc (Reaction).</p>
+              </div>
+            </div>
+            <svg class="accordion-icon w-5 h-5 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="accordion-content">
+            <div class="px-6 pb-6 pt-1 text-sm text-neutral-300 space-y-3 border-t border-gold/10">
+              <p>Sao chép đường dẫn (link) của tin nhắn bạn muốn gắn nút, chọn biểu tượng cảm xúc và vai trò tương ứng:</p>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-black/50 border border-gold/25 px-4 py-2.5">
+                <code class="font-mono text-gold-light text-xs sm:text-sm truncate">/vaitro them</code>
+                <button onclick="copyText('/vaitro them', 'Đã sao chép lệnh /vaitro them')" class="text-xs font-semibold text-gold hover:text-gold-light shrink-0 cursor-pointer">Sao chép</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Beginner Safety & FAQ -->
+    <section id="an-toan" class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <!-- Safety Rules -->
+        <div class="lg:col-span-5 lune-card p-7 sm:p-8 border-gold/30">
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-2">Bảo vệ tối đa</p>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white mb-5">Lưu ý an toàn</h2>
+          <ul class="space-y-4 text-sm text-neutral-300 leading-relaxed">
+            <li class="flex items-start gap-3">
+              <span class="text-gold mt-0.5 shrink-0">✦</span>
+              <span>Bot <strong class="text-white">không bao giờ tự ý cấp quyền Admin</strong> (hoặc các quyền nguy hiểm) qua vai trò hàng loạt, vai trò tự động hay thả cảm xúc.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="text-gold mt-0.5 shrink-0">✦</span>
+              <span>Bot <strong class="text-white">không tác động lên người có vai trò cao hơn nó</strong> — luôn tôn trọng cấp bậc trong máy chủ của bạn.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="text-gold mt-0.5 shrink-0">✦</span>
+              <span>Nếu bot không cấp được vai trò cho ai đó, bạn chỉ cần vào <strong class="text-gold-light">Cài đặt máy chủ → Vai trò</strong> và kéo vai trò của Lune-Bot lên cao hơn vai trò đó.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- FAQ Accordion -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="mb-2">
+            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-gold mb-2">Giải đáp nhanh</p>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white">Câu hỏi thường gặp</h2>
+          </div>
+
+          <div class="accordion-item open lune-card overflow-hidden">
+            <button onclick="toggleAccordion(this)" class="w-full px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer">
+              <span class="font-semibold text-white text-sm sm:text-base">Gõ dấu / mà không thấy lệnh của Lune-Bot hiện ra?</span>
+              <svg class="accordion-icon w-4 h-4 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="accordion-content">
+              <p class="px-6 pb-5 text-sm text-neutral-400 leading-relaxed border-t border-gold/10 pt-3">
+                Nếu bot mới được mời vào, hãy chờ vài phút để Discord cập nhật danh sách lệnh (hoặc tải lại ứng dụng Discord). Bạn cũng có thể gõ tạm <code class="text-gold-light">e.trogiup</code> để dùng ngay lập tức.
+              </p>
+            </div>
+          </div>
+
+          <div class="accordion-item lune-card overflow-hidden">
+            <button onclick="toggleAccordion(this)" class="w-full px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer">
+              <span class="font-semibold text-white text-sm sm:text-base">Muốn đổi chữ e. thành dấu khác (như ! hoặc ?) thì làm sao?</span>
+              <svg class="accordion-icon w-4 h-4 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="accordion-content">
+              <p class="px-6 pb-5 text-sm text-neutral-400 leading-relaxed border-t border-gold/10 pt-3">
+                Rất dễ! Chủ máy chủ hoặc quản trị viên chỉ cần gõ <code class="text-gold-light">/tiento !</code> (thay dấu <code>!</code> bằng bất kỳ ký hiệu nào bạn thích). Lệnh <code class="text-gold-light">/</code> vẫn luôn hoạt động bình thường.
+              </p>
+            </div>
+          </div>
+
+          <div class="accordion-item lune-card overflow-hidden">
+            <button onclick="toggleAccordion(this)" class="w-full px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer">
+              <span class="font-semibold text-white text-sm sm:text-base">Người mới không biết dùng thì bấm vào đâu nhanh nhất?</span>
+              <svg class="accordion-icon w-4 h-4 text-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="accordion-content">
+              <p class="px-6 pb-5 text-sm text-neutral-400 leading-relaxed border-t border-gold/10 pt-3">
+                Cứ gõ <code class="text-gold-light">/trogiup</code> ở bất kỳ kênh nào! Bot sẽ gửi bảng hướng dẫn tiếng Việt rõ ràng ngay cho bạn.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7.5 Pre-Footer Invite CTA Banner -->
+    <section class="py-12 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+      <div class="lune-card p-8 sm:p-12 text-center border-gold/35 relative overflow-hidden">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-gold/30 bg-gold/10 text-gold-light text-[11px] font-semibold uppercase tracking-[0.18em] mb-5">
+          <span class="text-gold">✦</span> Sẵn sàng nâng cấp máy chủ
+        </div>
+        <h2 class="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
+          Mời <span class="gold-gradient-text">Lune-Bot</span> về nhà ngay hôm nay
+        </h2>
+        <p class="max-w-xl mx-auto text-sm sm:text-base text-neutral-300 leading-relaxed mb-8">
+          Chỉ mất vài giây để thêm trợ lý tiếng Việt sang trọng, an toàn và dễ sử dụng vào máy chủ Discord của bạn.
+        </p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="#" data-invite-link target="_blank" rel="noopener noreferrer" class="gold-btn w-full sm:w-auto px-9 py-4 rounded-full text-sm sm:text-base font-bold tracking-wide inline-flex items-center justify-center gap-2.5">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+            </svg>
+            <span>Thêm vào Discord</span>
+          </a>
+          <button onclick="copyText('/trogiup', 'Đã sao chép lệnh /trogiup!')" class="gold-outline-btn w-full sm:w-auto px-8 py-4 rounded-full text-sm sm:text-base font-semibold tracking-wide cursor-pointer">
+            Sao chép /trogiup
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 8. Minimal Luxury Footer -->
+  <footer class="border-t border-gold/15 bg-black/50 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex items-center justify-center text-center">
+      <div class="flex items-center gap-2.5 text-sm text-neutral-400">
+        <span class="text-gold">✦</span>
+        <span class="font-serif text-gold-light font-semibold tracking-wide">Lune-Bot</span>
+        <span class="text-gold/60">·</span>
+        <span>Trợ lý Discord tinh tế</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Thay YOUR_CLIENT_ID bằng Client ID thật của Lune-Bot trong Discord Developer Portal
+    const INVITE_URL = 'https://discord.com/oauth2/authorize?client_id=1446388750224719872';
+
+    // Tự động gắn link mời cho toàn bộ các nút mời bot trên trang
+    document.querySelectorAll('[data-invite-link]').forEach(el => {
+      el.setAttribute('href', INVITE_URL);
+    });
+
+    const CATEGORIES = [
+      'Tất cả',
+      'Kiểm duyệt',
+      'Quản trị',
+      'Chào mừng',
+      'Tặng quà',
+      'Hỗ trợ (Ticket)',
+      'Phòng thoại',
+      'Vai trò',
+      'Phản hồi tự động',
+      'Tiện ích',
+      'Emoji'
+    ];
+
+    const COMMANDS = [
+      // Kiểm duyệt
+      { cmd: '/duoi', cat: 'Kiểm duyệt', desc: 'Mời một thành viên vi phạm rời khỏi máy chủ (họ vẫn có thể vào lại nếu có link mời).', example: '/duoi @Nam spam tin nhắn' },
+      { cmd: '/cam', cat: 'Kiểm duyệt', desc: 'Cấm vĩnh viễn thành viên khỏi máy chủ và có thể xoá tin nhắn gần đây của họ.', example: '/cam @Minh spam link 1' },
+      { cmd: '/bocam', cat: 'Kiểm duyệt', desc: 'Gỡ cấm cho một người dùng đã từng bị cấm trước đó.', example: '/bocam 123456789012345678' },
+      { cmd: '/camchat', cat: 'Kiểm duyệt', desc: 'Tạm thời khoá không cho thành viên nhắn tin hoặc nói chuyện (tối đa 28 ngày).', example: '/camchat @Lan 10 gây rối kênh chung' },
+      { cmd: '/mochat', cat: 'Kiểm duyệt', desc: 'Mở lại quyền nhắn tin cho thành viên đang bị cấm chat.', example: '/mochat @Lan' },
+      { cmd: '/canhcao', cat: 'Kiểm duyệt', desc: 'Gửi và lưu lại một lần nhắc nhở cho thành viên vi phạm nhẹ.', example: '/canhcao @Huy dùng từ chưa lịch sự' },
+      { cmd: '/dscanhcao', cat: 'Kiểm duyệt', desc: 'Xem danh sách các lần cảnh cáo trước đó của một thành viên.', example: '/dscanhcao @Huy' },
+      { cmd: '/xoacanhcao', cat: 'Kiểm duyệt', desc: 'Xoá một hoặc toàn bộ cảnh cáo của thành viên.', example: '/xoacanhcao @Huy 1' },
+      { cmd: '/donsach', cat: 'Kiểm duyệt', desc: 'Xoá nhanh từ 1 đến 100 tin nhắn mới nhất trong kênh.', example: '/donsach 20' },
+      { cmd: '/chamchat', cat: 'Kiểm duyệt', desc: 'Giới hạn số giây phải chờ giữa mỗi tin nhắn để tránh trôi kênh.', example: '/chamchat 5' },
+      { cmd: '/khoa', cat: 'Kiểm duyệt', desc: 'Tạm khoá kênh chat hiện tại, không cho thành viên gửi tin nhắn.', example: '/khoa' },
+      { cmd: '/mokhoa', cat: 'Kiểm duyệt', desc: 'Mở lại kênh chat đã khoá để mọi người trò chuyện bình thường.', example: '/mokhoa' },
+      { cmd: '/kenhlog', cat: 'Kiểm duyệt', desc: 'Chọn kênh riêng để bot tự ghi lại mọi hành động kiểm duyệt.', example: '/kenhlog #nhat-ky-mod' },
+      { cmd: '/kenhmoi', cat: 'Kiểm duyệt', desc: 'Đặt một kênh làm bẫy tự động xử lý tài khoản bị hack spam link.', example: '/kenhmoi #kenh-bay' },
+
+      // Quản trị
+      { cmd: '/thongbao', cat: 'Quản trị', desc: 'Gửi một thông báo trang trọng có tiêu đề đẹp đến kênh bạn chọn.', example: '/thongbao #thong-bao Họp mặt tối nay' },
+      { cmd: '/bangtin', cat: 'Quản trị', desc: 'Mở biểu mẫu để bạn tự soạn một khung tin đẹp mắt mà không cần gõ dài.', example: '/bangtin' },
+      { cmd: '/themvaitro', cat: 'Quản trị', desc: 'Trao một vai trò bất kỳ cho thành viên.', example: '/themvaitro @An @Thành-viên-VIP' },
+      { cmd: '/govaitro', cat: 'Quản trị', desc: 'Thu hồi một vai trò đang có của thành viên.', example: '/govaitro @An @Thành-viên-VIP' },
+      { cmd: '/vaitrohangloat', cat: 'Quản trị', desc: 'Trao hoặc gỡ cùng một vai trò cho toàn bộ thành viên trong máy chủ.', example: '/vaitrohangloat them @Member' },
+      { cmd: '/vaitrotudong', cat: 'Quản trị', desc: 'Chọn vai trò mà bot sẽ tự động trao ngay khi có người mới vào.', example: '/vaitrotudong @Khách' },
+      { cmd: '/doiten', cat: 'Quản trị', desc: 'Đổi biệt danh hiển thị của một thành viên trong máy chủ.', example: '/doiten @Minh Minh Cute' },
+      { cmd: '/thongtinvaitro', cat: 'Quản trị', desc: 'Xem chi tiết số người đang giữ và màu sắc của một vai trò.', example: '/thongtinvaitro @Mod' },
+      { cmd: '/chude', cat: 'Quản trị', desc: 'Thay đổi dòng giới thiệu (chủ đề) ở trên cùng của kênh chat.', example: '/chude Nơi trò chuyện vui vẻ' },
+      { cmd: '/an', cat: 'Quản trị', desc: 'Ẩn tạm thời kênh hiện tại khỏi danh sách của thành viên thường.', example: '/an' },
+      { cmd: '/hien', cat: 'Quản trị', desc: 'Hiện lại kênh vừa ẩn cho mọi người cùng xem.', example: '/hien' },
+      { cmd: '/lamsach', cat: 'Quản trị', desc: 'Tạo lại kênh mới sạch sẽ như ban đầu (chỉ chủ máy chủ dùng được).', example: '/lamsach' },
+      { cmd: '/tiento', cat: 'Quản trị', desc: 'Đổi ký hiệu gọi lệnh nhanh mặc định (e.) sang dấu bạn thích.', example: '/tiento !' },
+
+      // Chào mừng
+      { cmd: '/chaomung thietlap', cat: 'Chào mừng', desc: 'Tuỳ chỉnh lời chào mừng, tạm biệt hoặc cảm ơn người Boost máy chủ.', example: '/chaomung thietlap welcome' },
+      { cmd: '/chaomung kenh', cat: 'Chào mừng', desc: 'Chọn kênh sẽ nhận tin nhắn chào mừng, tạm biệt hoặc Boost.', example: '/chaomung kenh welcome #chao-mung' },
+      { cmd: '/chaomung thu', cat: 'Chào mừng', desc: 'Gửi thử một tin nhắn chào mừng mẫu để bạn kiểm tra độ đẹp.', example: '/chaomung thu welcome' },
+
+      // Tặng quà
+      { cmd: '/quatang', cat: 'Tặng quà', desc: 'Mở một chương trình bốc thăm trúng thưởng mới có đồng hồ đếm ngược.', example: '/quatang Nitro 1d12h 1' },
+      { cmd: '/ketthuc', cat: 'Tặng quà', desc: 'Kết thúc sớm một chương trình tặng quà đang chạy.', example: '/ketthuc 123456789012345678' },
+      { cmd: '/quaylai', cat: 'Tặng quà', desc: 'Bốc thăm chọn lại người thắng mới nếu người cũ không phản hồi.', example: '/quaylai 123456789012345678' },
+      { cmd: '/dsquatang', cat: 'Tặng quà', desc: 'Xem danh sách các chương trình tặng quà đang diễn ra.', example: '/dsquatang' },
+
+      // Hỗ trợ (Ticket)
+      { cmd: '/hotro thietlap', cat: 'Hỗ trợ (Ticket)', desc: 'Cài đặt bảng nút bấm để thành viên mở phiếu hỗ trợ riêng tư.', example: '/hotro thietlap' },
+      { cmd: '/hotro dong', cat: 'Hỗ trợ (Ticket)', desc: 'Đóng phiếu hỗ trợ hiện tại sau khi đã giải quyết xong.', example: '/hotro dong' },
+      { cmd: '/hotro them', cat: 'Hỗ trợ (Ticket)', desc: 'Mời thêm một người khác vào cùng xem phiếu hỗ trợ.', example: '/hotro them @Mod' },
+      { cmd: '/hotro go', cat: 'Hỗ trợ (Ticket)', desc: 'Gỡ một người ra khỏi phiếu hỗ trợ hiện tại.', example: '/hotro go @Mod' },
+      { cmd: '/hotro luutru', cat: 'Hỗ trợ (Ticket)', desc: 'Lưu lại nội dung cuộc trò chuyện của phiếu hỗ trợ.', example: '/hotro luutru' },
+      { cmd: '/hotro ds', cat: 'Hỗ trợ (Ticket)', desc: 'Xem các phiếu hỗ trợ đang mở trong máy chủ.', example: '/hotro ds' },
+      { cmd: '/hotro cauhinh', cat: 'Hỗ trợ (Ticket)', desc: 'Xem lại cài đặt hiện tại của hệ thống phiếu hỗ trợ.', example: '/hotro cauhinh' },
+
+      // Phòng thoại
+      { cmd: '/phongcho', cat: 'Phòng thoại', desc: 'Chọn kênh thoại sảnh chờ để bot tự tạo phòng riêng khi có người vào.', example: '/phongcho #tao-phong' },
+      { cmd: '/nhatkyvoice bat', cat: 'Phòng thoại', desc: 'Bật ghi lại lịch sử ra/vào các phòng thoại.', example: '/nhatkyvoice bat' },
+      { cmd: '/doitenphong', cat: 'Phòng thoại', desc: 'Đổi tên phòng thoại riêng của bạn.', example: '/doitenphong Góc chill tối nay' },
+      { cmd: '/gioihanphong', cat: 'Phòng thoại', desc: 'Giới hạn số lượng người tối đa được vào phòng thoại.', example: '/gioihanphong 4' },
+      { cmd: '/khoaphong', cat: 'Phòng thoại', desc: 'Khoá phòng thoại lại để người lạ không tự vào được.', example: '/khoaphong' },
+      { cmd: '/mophong', cat: 'Phòng thoại', desc: 'Mở khoá phòng thoại để bạn bè tự do tham gia.', example: '/mophong' },
+      { cmd: '/moiphong', cat: 'Phòng thoại', desc: 'Cho phép riêng một người vào phòng thoại đang khoá của bạn.', example: '/moiphong @Khánh' },
+      { cmd: '/duoiphong', cat: 'Phòng thoại', desc: 'Mời một thành viên ra khỏi phòng thoại riêng của bạn.', example: '/duoiphong @Nam' },
+      { cmd: '/chuyenchu', cat: 'Phòng thoại', desc: 'Nhường quyền quản lý phòng thoại riêng cho một người khác.', example: '/chuyenchu @An' },
+
+      // Vai trò theo biểu tượng
+      { cmd: '/vaitro them', cat: 'Vai trò', desc: 'Gắn một biểu tượng cảm xúc vào tin nhắn để thành viên bấm nhận vai trò.', example: '/vaitro them' },
+      { cmd: '/vaitro xoa', cat: 'Vai trò', desc: 'Gỡ cấu hình nhận vai trò bằng biểu tượng khỏi tin nhắn.', example: '/vaitro xoa' },
+      { cmd: '/vaitro ds', cat: 'Vai trò', desc: 'Xem danh sách các tin nhắn đang có nút thả cảm xúc nhận vai trò.', example: '/vaitro ds' },
+
+      // Phản hồi tự động
+      { cmd: '/themphanhoi', cat: 'Phản hồi tự động', desc: 'Cài một từ khoá để hễ ai nhắn trúng là bot tự động trả lời ngay.', example: '/themphanhoi ip play.maychu.vn' },
+      { cmd: '/xoaphanhoi', cat: 'Phản hồi tự động', desc: 'Xoá một từ khoá trả lời tự động không còn dùng nữa.', example: '/xoaphanhoi ip' },
+      { cmd: '/dsphanhoi', cat: 'Phản hồi tự động', desc: 'Xem toàn bộ các từ khoá trả lời tự động đang bật.', example: '/dsphanhoi' },
+
+      // Tiện ích
+      { cmd: '/trogiup', cat: 'Tiện ích', desc: 'Mở bảng hướng dẫn đầy đủ bằng tiếng Việt ngay trong Discord.', example: '/trogiup' },
+      { cmd: '/dotre', cat: 'Tiện ích', desc: 'Kiểm tra xem Lune-Bot có đang phản hồi nhanh và mượt không.', example: '/dotre' },
+      { cmd: '/thongtinbot', cat: 'Tiện ích', desc: 'Xem thông tin tổng quan về trợ lý Lune-Bot.', example: '/thongtinbot' },
+      { cmd: '/thongtinthanhvien', cat: 'Tiện ích', desc: 'Xem hồ sơ, ngày tham gia và vai trò của một thành viên.', example: '/thongtinthanhvien @An' },
+      { cmd: '/thongtinmaychu', cat: 'Tiện ích', desc: 'Xem tổng số thành viên, kênh chat và thông tin chung của máy chủ.', example: '/thongtinmaychu' },
+      { cmd: '/anhdaidien', cat: 'Tiện ích', desc: 'Xem ảnh đại diện cỡ lớn sắc nét của bạn hoặc một người bạn.', example: '/anhdaidien @An' },
+
+      // Emoji
+      { cmd: '/dsemoji', cat: 'Emoji', desc: 'Xem 10 vị trí biểu tượng hiện tại và toàn bộ emoji mà bot đang dùng.', example: '/dsemoji' },
+      { cmd: '/ganemoji', cat: 'Emoji', desc: 'Thay đổi biểu tượng riêng của bot ở từng vị trí cho hợp phong cách máy chủ.', example: '/ganemoji thanhcong' }
+    ];
+
+    let activeCategory = 'Tất cả';
+    let searchQuery = '';
+
+    const tabsEl = document.getElementById('categoryTabs');
+    const gridEl = document.getElementById('commandsGrid');
+    const countEl = document.getElementById('commandCount');
+    const searchEl = document.getElementById('commandSearch');
+
+    function renderTabs() {
+      tabsEl.innerHTML = CATEGORIES.map(cat => {
+        const isActive = cat === activeCategory;
+        return `
+          <button
+            onclick="setCategory('${cat}')"
+            class="whitespace-nowrap px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer shrink-0 border ${
+              isActive
+                ? 'bg-gold text-obsidian border-gold shadow-lg shadow-gold/25 font-semibold'
+                : 'bg-surface/80 text-neutral-300 border-gold/20 hover:border-gold/50 hover:text-gold-light'
+            }"
+          >${cat}</button>
+        `;
+      }).join('');
+    }
+
+    function renderCommands() {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = COMMANDS.filter(item => {
+        const matchCat = activeCategory === 'Tất cả' || item.cat === activeCategory;
+        const matchQ =
+          !q ||
+          item.cmd.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          item.example.toLowerCase().includes(q) ||
+          item.cat.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      countEl.textContent = `Hiển thị ${filtered.length} / ${COMMANDS.length} lệnh`;
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `
+          <div class="col-span-full lune-card p-10 text-center text-neutral-400">
+            Chưa tìm thấy lệnh phù hợp với từ khoá "<span class="text-gold-light">${searchQuery}</span>". Bạn thử gõ từ khác như <em>cấm, chào, tặng quà, phòng thoại</em> nhé!
+          </div>
+        `;
+        return;
+      }
+
+      gridEl.innerHTML = filtered.map(item => {
+        const safeExample = item.example.replace(/'/g, "\\'");
+        return `
+          <div class="lune-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-2.5">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gold/10 text-gold-light border border-gold/25">
+                  ${item.cat}
+                </span>
+                <button
+                  onclick="copyText('${safeExample}', 'Đã sao chép ví dụ: ${safeExample}')"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gold-light bg-gold/10 border border-gold/25 hover:bg-gold/20 transition-colors cursor-pointer shrink-0"
+                >
+                  Sao chép
+                </button>
+              </div>
+              <code class="block text-base font-mono font-semibold text-gold-light mb-2">${item.cmd}</code>
+              <p class="text-xs sm:text-sm text-neutral-300 leading-relaxed">${item.desc}</p>
+            </div>
+            <div class="pt-3 border-t border-gold/10">
+              <span class="block text-[11px] text-neutral-500 mb-1">Ví dụ thực tế:</span>
+              <code class="block text-xs font-mono text-neutral-200 bg-black/45 border border-white/5 rounded-xl px-3 py-2 break-words">${item.example}</code>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderTabs();
+      renderCommands();
+    }
+
+    function toggleAccordion(btn) {
+      const item = btn.closest('.accordion-item');
+      item.classList.toggle('open');
+    }
+
+    searchEl.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderCommands();
+    });
+
+    // Safe clipboard copy (works in iframes)
+    function copyText(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message || 'Đã sao chép lệnh!');
+      } catch (err) {
+        showToast('Không thể sao chép tự động');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // Initial render
+    renderTabs();
+    renderCommands();
+  </script>
+</body>
+</html>
